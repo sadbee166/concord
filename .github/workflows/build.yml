@@ -1,0 +1,39 @@
+name: Build concord (musl)
+
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: "Target architecture"
+        type: choice
+        options:
+          - x86_64-unknown-linux-musl
+          - aarch64-unknown-linux-musl
+        default: x86_64-unknown-linux-musl
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools cmake clang llvm pkg-config
+
+      - name: Install Rust target
+        run: rustup target add ${{ inputs.arch }}
+
+      - name: Build static concord-desktop (with jemalloc)
+        run: |
+          cargo build --release \
+            --target ${{ inputs.arch }} \
+            -p concord-desktop \
+            --features jemalloc
+
+      - name: Upload binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: concord-${{ inputs.arch }}
+          path: target/${{ inputs.arch }}/release/concord
