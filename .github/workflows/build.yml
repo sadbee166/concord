@@ -17,37 +17,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y cmake clang llvm pkg-config curl
-
-      - name: Setup musl cross-compiler toolchain
-        run: |
-          TARGET="${{ inputs.arch }}"
-          if [ "$TARGET" = "x86_64-unknown-linux-musl" ]; then
-            MUSL_PREFIX="x86_64-linux-musl"
-          else
-            MUSL_PREFIX="aarch64-linux-musl"
-          fi
-          TOOLCHAIN="${MUSL_PREFIX}-cross"
-          curl -sSL "https://musl.cc/${TOOLCHAIN}.tgz" | sudo tar -xz -C /usr/local
-          echo "/usr/local/${TOOLCHAIN}/bin" >> "$GITHUB_PATH"
-          echo "MUSL_PREFIX=${MUSL_PREFIX}" >> "$GITHUB_ENV"
-
-          TARGET_LOWER=$(echo "$TARGET" | tr '-' '_')
-          TARGET_UPPER=$(echo "$TARGET" | tr '[:lower:]-' '[:upper:]_')
-          echo "CARGO_TARGET_${TARGET_UPPER}_LINKER=${MUSL_PREFIX}-gcc" >> "$GITHUB_ENV"
-          echo "CC_${TARGET_LOWER}=${MUSL_PREFIX}-gcc" >> "$GITHUB_ENV"
-          echo "CXX_${TARGET_LOWER}=${MUSL_PREFIX}-g++" >> "$GITHUB_ENV"
-          echo "AR_${TARGET_LOWER}=${MUSL_PREFIX}-ar" >> "$GITHUB_ENV"
-
-      - name: Install Rust target
-        run: rustup target add ${{ inputs.arch }}
+      - name: Install cross
+        run: cargo install --locked cross
 
       - name: Build static concord-desktop (with jemalloc)
         run: |
-          cargo build --release \
+          cross build --release \
             --target ${{ inputs.arch }} \
             -p concord-desktop \
             --features jemalloc
