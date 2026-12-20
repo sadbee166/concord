@@ -20,7 +20,26 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y musl-tools cmake clang llvm pkg-config
+          sudo apt-get install -y cmake clang llvm pkg-config curl
+
+      - name: Setup musl cross-compiler toolchain
+        run: |
+          if [ "${{ inputs.arch }}" = "x86_64-unknown-linux-musl" ]; then
+            MUSL_PREFIX="x86_64-linux-musl"
+          else
+            MUSL_PREFIX="aarch64-linux-musl"
+          fi
+          TOOLCHAIN="${MUSL_PREFIX}-cross"
+          curl -sSL "https://musl.cc/${TOOLCHAIN}.tgz" | sudo tar -xz -C /usr/local
+          echo "/usr/local/${TOOLCHAIN}/bin" >> "$GITHUB_PATH"
+          echo "MUSL_PREFIX=${MUSL_PREFIX}" >> "$GITHUB_ENV"
+
+          # Export target-specific Cargo/cc/cmake variables
+          TARGET_UPPER=$(echo "${{ inputs.arch }}" | tr '[:lower:]-' '[:upper:]_')
+          echo "CARGO_TARGET_${TARGET_UPPER}_LINKER=${MUSL_PREFIX}-gcc" >> "$GITHUB_ENV"
+          echo "CC_${{ inputs.arch//-/_ }}=${MUSL_PREFIX}-gcc" >> "$GITHUB_ENV"
+          echo "CXX_${{ inputs.arch//-/_ }}=${MUSL_PREFIX}-g++" >> "$GITHUB_ENV"
+          echo "AR_${{ inputs.arch//-/_ }}=${MUSL_PREFIX}-ar" >> "$GITHUB_ENV"
 
       - name: Install Rust target
         run: rustup target add ${{ inputs.arch }}
